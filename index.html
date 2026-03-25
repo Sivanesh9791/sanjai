@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EcoTrack — Organizational Waste Management</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green: #1a7c4f;
+    --green-light: #22a86a;
+    --green-pale: #d4f5e5;
+    --accent: #f0c040;
+    --dark: #0f1a14;
+    --dark2: #162219;
+    --card: #1b2e21;
+    --border: #2a4030;
+    --text: #e8f5ee;
+    --muted: #7aad8e;
+    --red: #e05050;
+    --orange: #e08040;
+    --blue: #4090d0;
+    --purple: #9060d0;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'DM Sans',sans-serif; background:var(--dark); color:var(--text); min-height:100vh; overflow-x:hidden; }
+  h1,h2,h3,h4 { font-family:'Syne',sans-serif; }
+
+  /* ===== SIDEBAR ===== */
+  #sidebar {
+    position:fixed; left:0; top:0; width:240px; height:100vh;
+    background:var(--dark2); border-right:1px solid var(--border);
+    display:flex; flex-direction:column; z-index:100; transition:.3s;
+  }
+  .sidebar-logo { padding:28px 24px 20px; border-bottom:1px solid var(--border); }
+  .sidebar-logo span { font-family:'Syne',sans-serif; font-size:1.4rem; font-weight:800; color:var(--green-light); }
+  .sidebar-logo sub { font-size:.65rem; color:var(--muted); display:block; margin-top:2px; letter-spacing:.1em; text-transform:uppercase; }
+  .nav-section { padding:16px 12px 4px; font-size:.7rem; color:var(--muted); letter-spacing:.12em; text-transform:uppercase; }
+  .nav-item {
+    display:flex; align-items:center; gap:12px;
+    padding:11px 20px; margin:2px 8px; border-radius:10px;
+    cursor:pointer; color:var(--muted); font-size:.9rem;
+    transition:.2s; font-family:'DM Sans',sans-serif;
+  }
+  .nav-item:hover { background:var(--card); color:var(--text); }
+  .nav-item.active { background:var(--green); color:#fff; }
+  .nav-item .icon { font-size:1.1rem; width:20px; text-align:center; }
+  .nav-bottom { margin-top:auto; padding:16px; border-top:1px solid var(--border); }
+  .user-pill { display:flex; align-items:center; gap:10px; padding:10px; border-radius:10px; background:var(--card); }
+  .avatar { width:34px; height:34px; border-radius:50%; background:var(--green); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:.85rem; }
+  .user-info .name { font-size:.88rem; font-weight:600; }
+  .user-info .role { font-size:.72rem; color:var(--muted); }
+
+  /* ===== MAIN ===== */
+  #main { margin-left:240px; min-height:100vh; }
+  .topbar {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 32px; background:var(--dark2); border-bottom:1px solid var(--border);
+    position:sticky; top:0; z-index:50;
+  }
+  .topbar-title { font-family:'Syne',sans-serif; font-size:1.15rem; font-weight:700; }
+  .topbar-right { display:flex; align-items:center; gap:16px; }
+  .badge { background:var(--green); color:#fff; font-size:.72rem; padding:3px 10px; border-radius:20px; font-weight:600; }
+  .notif-btn { background:var(--card); border:1px solid var(--border); color:var(--text); padding:8px 14px; border-radius:8px; cursor:pointer; font-size:.9rem; position:relative; }
+  .notif-dot { position:absolute; top:6px; right:10px; width:7px; height:7px; background:var(--red); border-radius:50%; }
+  /* API status pill in topbar */
+  .api-status { display:flex; align-items:center; gap:6px; font-size:.75rem; padding:5px 12px; border-radius:20px; font-weight:600; }
+  .api-status.online  { background:rgba(34,168,106,.15); color:#22a86a; border:1px solid rgba(34,168,106,.3); }
+  .api-status.offline { background:rgba(224,80,80,.15);  color:#e05050; border:1px solid rgba(224,80,80,.3);  }
+  .api-dot { width:7px; height:7px; border-radius:50%; }
+  .api-status.online  .api-dot { background:#22a86a; }
+  .api-status.offline .api-dot { background:#e05050; }
+
+  /* ===== PAGES ===== */
+  .page { display:none; padding:32px; animation:fadeIn .3s ease; }
+  .page.active { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ===== CARDS ===== */
+  .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:24px; }
+  .grid-4 { display:grid; grid-template-columns:repeat(4,1fr); gap:20px; }
+  .grid-2 { display:grid; grid-template-columns:repeat(2,1fr); gap:20px; }
+  .grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+
+  /* ===== STAT CARDS ===== */
+  .stat-card { border-radius:16px; padding:22px; position:relative; overflow:hidden; }
+  .stat-card .stat-icon { font-size:2rem; margin-bottom:10px; }
+  .stat-card .stat-val { font-family:'Syne',sans-serif; font-size:2rem; font-weight:800; }
+  .stat-card .stat-label { font-size:.8rem; color:var(--muted); margin-top:4px; }
+  .stat-card .stat-change { font-size:.78rem; margin-top:8px; }
+  .stat-card .stat-change.up { color:#4dcb88; }
+  .stat-card .stat-change.down { color:var(--red); }
+  .s1 { background:linear-gradient(135deg,#1a4a2e,#0d2e1a); border:1px solid #2a6040; }
+  .s2 { background:linear-gradient(135deg,#3a2a10,#251a08); border:1px solid #6a4a20; }
+  .s3 { background:linear-gradient(135deg,#2a1a3a,#180f28); border:1px solid #4a2a6a; }
+  .s4 { background:linear-gradient(135deg,#1a2a4a,#0f1a30); border:1px solid #2a4a7a; }
+
+  /* ===== CHART BARS ===== */
+  .chart-wrap { margin-top:16px; }
+  .chart-bars { display:flex; align-items:flex-end; gap:8px; height:120px; }
+  .bar-group { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .bar { width:100%; border-radius:6px 6px 0 0; transition:.6s cubic-bezier(.34,1.56,.64,1); }
+  .bar-label { font-size:.68rem; color:var(--muted); }
+
+  /* ===== TABLE ===== */
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; padding:12px 16px; font-size:.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; border-bottom:1px solid var(--border); }
+  td { padding:14px 16px; font-size:.88rem; border-bottom:1px solid rgba(42,64,48,.5); }
+  tr:last-child td { border-bottom:none; }
+  tr:hover td { background:rgba(26,124,79,.05); }
+  .status-pill { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:20px; font-size:.75rem; font-weight:600; }
+  .s-done { background:rgba(34,168,106,.15); color:#22a86a; }
+  .s-pend { background:rgba(240,192,64,.15); color:#f0c040; }
+  .s-high { background:rgba(224,80,80,.15); color:#e05050; }
+
+  /* ===== FORM ===== */
+  .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .form-group { display:flex; flex-direction:column; gap:8px; }
+  .form-group.full { grid-column:1/-1; }
+  label { font-size:.82rem; color:var(--muted); font-weight:500; }
+  input, select, textarea {
+    background:var(--dark2); border:1px solid var(--border); color:var(--text);
+    padding:11px 14px; border-radius:10px; font-size:.9rem; font-family:'DM Sans',sans-serif;
+    transition:.2s; outline:none;
+  }
+  input:focus, select:focus, textarea:focus { border-color:var(--green-light); box-shadow:0 0 0 3px rgba(34,168,106,.15); }
+  select option { background:var(--dark2); }
+  .btn { padding:11px 24px; border-radius:10px; border:none; font-family:'Syne',sans-serif; font-weight:700; font-size:.9rem; cursor:pointer; transition:.2s; }
+  .btn-primary { background:var(--green-light); color:#fff; }
+  .btn-primary:hover { background:var(--green); transform:translateY(-1px); }
+  .btn-outline { background:transparent; border:1px solid var(--border); color:var(--text); }
+  .btn-outline:hover { border-color:var(--green-light); color:var(--green-light); }
+  .btn-danger { background:rgba(224,80,80,.15); color:var(--red); border:1px solid rgba(224,80,80,.3); }
+  .btn:disabled { opacity:.5; cursor:not-allowed; transform:none; }
+
+  /* ===== ALERTS ===== */
+  .alert { display:flex; align-items:flex-start; gap:12px; padding:14px 18px; border-radius:12px; margin-bottom:12px; font-size:.88rem; }
+  .alert-red    { background:rgba(224,80,80,.1);  border:1px solid rgba(224,80,80,.25);  color:#f08080; }
+  .alert-yellow { background:rgba(240,192,64,.1); border:1px solid rgba(240,192,64,.25); color:#f0d070; }
+  .alert-green  { background:rgba(34,168,106,.1); border:1px solid rgba(34,168,106,.25); color:#60d090; }
+
+  /* ===== PROGRESS BARS ===== */
+  .progress-item { margin-bottom:16px; }
+  .progress-header { display:flex; justify-content:space-between; margin-bottom:6px; font-size:.83rem; }
+  .progress-bar { height:8px; background:var(--dark); border-radius:4px; overflow:hidden; }
+  .progress-fill { height:100%; border-radius:4px; transition:width 1s ease; }
+
+  /* ===== SECTION HEADER ===== */
+  .section-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
+  .section-title { font-family:'Syne',sans-serif; font-size:1.05rem; font-weight:700; }
+  .section-sub { font-size:.8rem; color:var(--muted); margin-top:2px; }
+
+  /* ===== TOAST ===== */
+  #toast {
+    position:fixed; bottom:30px; right:30px;
+    background:var(--green-light); color:#fff;
+    padding:14px 22px; border-radius:12px; font-size:.88rem; font-weight:600;
+    transform:translateY(80px); opacity:0; transition:.4s cubic-bezier(.34,1.56,.64,1);
+    z-index:9999; box-shadow:0 8px 30px rgba(0,0,0,.4);
+  }
+  #toast.show { transform:translateY(0); opacity:1; }
+
+  /* MODAL */
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:200; align-items:center; justify-content:center; }
+  .modal-overlay.open { display:flex; }
+  .modal { background:var(--card); border:1px solid var(--border); border-radius:20px; padding:32px; width:520px; max-width:90vw; animation:fadeIn .3s ease; }
+  .modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; }
+  .modal-title { font-size:1.1rem; font-weight:700; }
+  .modal-close { background:none; border:none; color:var(--muted); font-size:1.3rem; cursor:pointer; }
+  .modal-close:hover { color:var(--text); }
+
+  /* SKELETON LOADER */
+  .skeleton { background:linear-gradient(90deg,var(--card) 25%,var(--border) 50%,var(--card) 75%); background-size:200% 100%; animation:shimmer 1.5s infinite; border-radius:8px; }
+  @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+  /* PAGE TITLE */
+  .page-header { margin-bottom:28px; }
+  .page-header h2 { font-size:1.6rem; font-weight:800; }
+  .page-header p { color:var(--muted); font-size:.88rem; margin-top:4px; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width:6px; }
+  ::-webkit-scrollbar-track { background:var(--dark2); }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+  /* Report cards */
+  .report-card { background:var(--dark2); border:1px solid var(--border); border-radius:12px; padding:20px; display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .report-info .report-title { font-weight:600; font-size:.92rem; }
+  .report-info .report-meta  { font-size:.78rem; color:var(--muted); margin-top:3px; }
+  .download-btn { background:var(--green); color:#fff; border:none; padding:8px 16px; border-radius:8px; cursor:pointer; font-size:.82rem; font-weight:600; transition:.2s; }
+  .download-btn:hover { background:var(--green-light); }
+
+  /* Tip cards */
+  .tip-card { background:var(--dark2); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:10px; display:flex; gap:14px; align-items:flex-start; }
+  .tip-icon { font-size:1.5rem; flex-shrink:0; }
+  .tip-title { font-weight:600; font-size:.9rem; margin-bottom:3px; }
+  .tip-desc  { font-size:.8rem; color:var(--muted); line-height:1.5; }
+
+  /* Sparkline */
+  .sparkline { display:flex; align-items:flex-end; gap:3px; height:40px; }
+  .spark-bar { flex:1; background:var(--green-light); border-radius:3px 3px 0 0; opacity:.7; }
+
+  /* Loading spinner overlay */
+  .loading-overlay { display:none; position:absolute; inset:0; background:rgba(15,26,20,.6); border-radius:16px; align-items:center; justify-content:center; }
+  .loading-overlay.show { display:flex; }
+  .spinner { width:28px; height:28px; border:3px solid var(--border); border-top-color:var(--green-light); border-radius:50%; animation:spin .7s linear infinite; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav id="sidebar">
+  <div class="sidebar-logo">
+    <span>🌿 EcoTrack</span>
+    <sub>Waste Management System</sub>
+  </div>
+  <div class="nav-section">Main</div>
+  <div class="nav-item active" onclick="navigate('dashboard',this)"><span class="icon">📊</span> Dashboard</div>
+  <div class="nav-item" onclick="navigate('log',this)"><span class="icon">📝</span> Log Waste</div>
+  <div class="nav-item" onclick="navigate('records',this)"><span class="icon">🗂️</span> Records</div>
+  <div class="nav-section">Insights</div>
+  <div class="nav-item" onclick="navigate('analytics',this)"><span class="icon">📈</span> Analytics</div>
+  <div class="nav-item" onclick="navigate('alerts',this)"><span class="icon">🔔</span> Alerts</div>
+  <div class="nav-section">Management</div>
+  <div class="nav-item" onclick="navigate('reports',this)"><span class="icon">📄</span> Reports</div>
+  <div class="nav-item" onclick="navigate('settings',this)"><span class="icon">⚙️</span> Settings</div>
+  <div class="nav-bottom">
+    <div class="user-pill">
+      <div class="avatar">AD</div>
+      <div class="user-info">
+        <div class="name">Admin User</div>
+        <div class="role">Administrator</div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<div id="main">
+  <div class="topbar">
+    <div class="topbar-title" id="page-title">Dashboard</div>
+    <div class="topbar-right">
+      <div class="api-status offline" id="apiStatus">
+        <span class="api-dot"></span> API Offline
+      </div>
+      <span class="badge" id="monthBadge">Loading...</span>
+      <button class="notif-btn" onclick="navigate('alerts',document.querySelectorAll('.nav-item')[4])">🔔 Alerts <span class="notif-dot"></span></button>
+    </div>
+  </div>
+
+  <!-- ══════ DASHBOARD PAGE ══════ -->
+  <div id="page-dashboard" class="page active">
+    <div class="page-header">
+      <h2>Overview Dashboard</h2>
+      <p>Organization-wide waste tracking — live from backend</p>
+    </div>
+    <div class="grid-4" style="margin-bottom:24px" id="stat-cards">
+      <!-- Populated by API -->
+      <div class="stat-card s1"><div class="skeleton" style="height:80px"></div></div>
+      <div class="stat-card s2"><div class="skeleton" style="height:80px"></div></div>
+      <div class="stat-card s3"><div class="skeleton" style="height:80px"></div></div>
+      <div class="stat-card s4"><div class="skeleton" style="height:80px"></div></div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:24px">
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <div class="section-title">Weekly Waste Trend</div>
+            <div class="section-sub">Kg of waste per day this week</div>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-bars" id="barChart"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <div class="section-title">Waste by Category</div>
+            <div class="section-sub">Distribution this month</div>
+          </div>
+        </div>
+        <div id="donutWrap" style="margin-top:16px"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Recent Waste Entries</div>
+          <div class="section-sub">Latest 5 records from backend</div>
+        </div>
+        <button class="btn btn-outline" style="padding:7px 16px;font-size:.82rem" onclick="navigate('records',document.querySelectorAll('.nav-item')[2])">View All</button>
+      </div>
+      <table>
+        <thead><tr><th>ID</th><th>Date</th><th>Department</th><th>Category</th><th>Quantity</th><th>Disposal</th><th>Status</th></tr></thead>
+        <tbody id="recent-body"><tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px">Loading from server...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══════ LOG WASTE PAGE ══════ -->
+  <div id="page-log" class="page">
+    <div class="page-header">
+      <h2>Log Waste Entry</h2>
+      <p>Submit a new waste record — saved to backend database</p>
+    </div>
+    <div class="grid-2">
+      <div class="card" style="position:relative">
+        <div class="loading-overlay" id="form-loader"><div class="spinner"></div></div>
+        <div class="section-title" style="margin-bottom:20px">New Waste Entry</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Employee Name *</label>
+            <input type="text" id="emp-name" placeholder="e.g. Priya Sharma">
+          </div>
+          <div class="form-group">
+            <label>Employee ID</label>
+            <input type="text" id="emp-id" placeholder="e.g. EMP-042">
+          </div>
+          <div class="form-group">
+            <label>Department *</label>
+            <select id="dept">
+              <option value="">Select department</option>
+              <option>IT Department</option><option>Cafeteria</option>
+              <option>Operations</option><option>R&D Lab</option>
+              <option>HR & Admin</option><option>Warehouse</option>
+              <option>Finance</option><option>Marketing</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Waste Category *</label>
+            <select id="category">
+              <option value="">Select category</option>
+              <option>Organic</option><option>Recyclable</option>
+              <option>E-Waste</option><option>Hazardous</option><option>General</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Quantity (kg) *</label>
+            <input type="number" id="qty" placeholder="e.g. 12.5" min="0" step="0.1">
+          </div>
+          <div class="form-group">
+            <label>Disposal Method</label>
+            <select id="disposal">
+              <option>Recycling Bin</option><option>Composting</option>
+              <option>Incineration</option><option>Landfill</option>
+              <option>Third-party Pickup</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Date</label>
+            <input type="date" id="wdate">
+          </div>
+          <div class="form-group">
+            <label>Priority</label>
+            <select id="priority">
+              <option value="low">Low</option>
+              <option value="normal" selected>Normal</option>
+              <option value="high">High / Critical</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label>Notes</label>
+            <textarea id="notes" rows="3" placeholder="Additional details..."></textarea>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;margin-top:24px">
+          <button class="btn btn-primary" id="submit-btn" onclick="submitLog()">✅ Submit Entry</button>
+          <button class="btn btn-outline" onclick="resetForm()">↺ Reset</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-title" style="margin-bottom:16px">📋 Today's Logged Entries</div>
+        <div id="today-logs"><div style="color:var(--muted);font-size:.85rem;text-align:center;padding:20px">No entries yet today</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ RECORDS PAGE ══════ -->
+  <div id="page-records" class="page">
+    <div class="page-header">
+      <h2>Waste Records</h2>
+      <p>All entries fetched from the backend — search, filter, delete</p>
+    </div>
+    <div class="card">
+      <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+        <input type="text" id="search-input" placeholder="🔍 Search records..." style="flex:1;min-width:200px" oninput="filterTable(this.value)">
+        <select onchange="filterByDept(this.value)" style="min-width:160px">
+          <option value="">All Departments</option>
+          <option>IT Department</option><option>Cafeteria</option>
+          <option>Operations</option><option>R&D Lab</option>
+          <option>HR & Admin</option><option>Warehouse</option>
+          <option>Finance</option><option>Marketing</option>
+        </select>
+        <select onchange="filterByStatus(this.value)" style="min-width:140px">
+          <option value="">All Statuses</option>
+          <option value="done">Completed</option>
+          <option value="pend">Pending</option>
+          <option value="high">Critical</option>
+        </select>
+        <button class="btn btn-outline" style="padding:10px 16px;font-size:.85rem" onclick="loadRecords()">↻ Refresh</button>
+      </div>
+      <div style="position:relative">
+        <div class="loading-overlay" id="records-loader"><div class="spinner"></div></div>
+        <table>
+          <thead><tr><th>ID</th><th>Date</th><th>Department</th><th>Category</th><th>Qty</th><th>Disposal</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="records-body"><tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px">Loading...</td></tr></tbody>
+        </table>
+      </div>
+      <div id="records-count" style="margin-top:12px;font-size:.8rem;color:var(--muted)"></div>
+    </div>
+  </div>
+
+  <!-- ══════ ANALYTICS PAGE ══════ -->
+  <div id="page-analytics" class="page">
+    <div class="page-header">
+      <h2>Analytics</h2>
+      <p>Waste insights powered by live backend data</p>
+    </div>
+    <div class="grid-2" style="margin-bottom:24px">
+      <div class="card">
+        <div class="section-title" style="margin-bottom:16px">📦 Department Breakdown</div>
+        <div id="dept-bars"><div class="skeleton" style="height:160px"></div></div>
+      </div>
+      <div class="card">
+        <div class="section-title" style="margin-bottom:16px">🗂️ Category Distribution</div>
+        <div id="cat-bars"><div class="skeleton" style="height:160px"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="section-title" style="margin-bottom:16px">📅 Weekly Chart</div>
+      <div class="chart-bars" id="analyticsBarChart" style="height:140px"></div>
+    </div>
+  </div>
+
+  <!-- ══════ ALERTS PAGE ══════ -->
+  <div id="page-alerts" class="page">
+    <div class="page-header">
+      <h2>Alerts</h2>
+      <p>Live alerts generated from backend data</p>
+    </div>
+    <div class="card">
+      <div id="alerts-container"><div style="color:var(--muted);text-align:center;padding:30px">Loading alerts...</div></div>
+    </div>
+  </div>
+
+  <!-- ══════ REPORTS PAGE ══════ -->
+  <div id="page-reports" class="page">
+    <div class="page-header">
+      <h2>Reports</h2>
+      <p>Download and share waste management reports</p>
+    </div>
+    <div class="grid-2">
+      <div>
+        <div class="section-title" style="margin-bottom:16px">📄 Available Reports</div>
+        <div class="report-card"><div class="report-info"><div class="report-title">Monthly Summary — March 2025</div><div class="report-meta">All departments</div></div><button class="download-btn" onclick="showToast('Downloading report...')">⬇ Download</button></div>
+        <div class="report-card"><div class="report-info"><div class="report-title">Q1 2025 Quarterly Report</div><div class="report-meta">Jan–Mar 2025</div></div><button class="download-btn" onclick="showToast('Downloading report...')">⬇ Download</button></div>
+        <div class="report-card"><div class="report-info"><div class="report-title">Hazardous Waste Audit</div><div class="report-meta">R&D Lab • February 2025</div></div><button class="download-btn" onclick="showToast('Downloading report...')">⬇ Download</button></div>
+        <div class="report-card"><div class="report-info"><div class="report-title">ESG Annual Waste Report 2024</div><div class="report-meta">Full year • All departments</div></div><button class="download-btn" onclick="showToast('Downloading report...')">⬇ Download</button></div>
+      </div>
+      <div class="card">
+        <div class="section-title" style="margin-bottom:20px">Generate Custom Report</div>
+        <div class="form-group" style="margin-bottom:14px"><label>Report Type</label><select><option>Summary Report</option><option>Department Breakdown</option><option>Category Analysis</option></select></div>
+        <div class="form-group" style="margin-bottom:14px"><label>Date Range</label><div style="display:flex;gap:10px"><input type="date" value="2025-03-01"><input type="date" value="2025-03-31"></div></div>
+        <div class="form-group" style="margin-bottom:20px"><label>Format</label><select><option>PDF</option><option>Excel (.xlsx)</option><option>CSV</option></select></div>
+        <button class="btn btn-primary" onclick="showToast('Generating custom report...')">Generate Report</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ SETTINGS PAGE ══════ -->
+  <div id="page-settings" class="page">
+    <div class="page-header">
+      <h2>Settings</h2>
+      <p>Organization preferences — saved to backend</p>
+    </div>
+    <div class="grid-2">
+      <div class="card" style="position:relative">
+        <div class="loading-overlay" id="settings-loader"><div class="spinner"></div></div>
+        <div class="section-title" style="margin-bottom:20px">Organization Profile</div>
+        <div class="form-group" style="margin-bottom:14px"><label>Organization Name</label><input type="text" id="s-orgname"></div>
+        <div class="form-group" style="margin-bottom:14px"><label>Industry</label><select id="s-industry"><option>Technology</option><option>Manufacturing</option><option>Healthcare</option><option>Education</option></select></div>
+        <div class="form-group" style="margin-bottom:14px"><label>Number of Employees</label><input type="number" id="s-employees"></div>
+        <div class="form-group" style="margin-bottom:20px"><label>Monthly Waste Target (kg)</label><input type="number" id="s-target"></div>
+        <button class="btn btn-primary" onclick="saveSettings()">Save Changes</button>
+      </div>
+      <div class="card">
+        <div class="section-title" style="margin-bottom:16px">🔌 API Connection</div>
+        <div id="api-info" style="font-size:.85rem;color:var(--muted);line-height:1.8">
+          <div><strong style="color:var(--text)">Base URL:</strong> <code style="color:var(--green-light)">/api</code></div>
+          <div style="margin-top:8px"><strong style="color:var(--text)">Endpoints:</strong></div>
+          <div style="margin-top:6px;font-family:monospace;font-size:.8rem;background:var(--dark2);padding:14px;border-radius:10px;border:1px solid var(--border);line-height:2">
+            GET  /api/health<br>
+            GET  /api/dashboard<br>
+            GET  /api/records<br>
+            POST /api/records<br>
+            PUT  /api/records/:id<br>
+            DEL  /api/records/:id<br>
+            GET  /api/alerts<br>
+            GET  /api/settings<br>
+            PUT  /api/settings
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast">✅ Done!</div>
+
+<!-- VIEW/DELETE RECORD MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Waste Entry Details</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modal-content"></div>
+    <div style="display:flex;gap:10px;margin-top:20px" id="modal-actions"></div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  CONFIG — change this if your backend runs on a different port
+// ════════════════════════════════════════════════════════════
+const API_BASE = 'http://localhost:3000/api';
+
+// ─── helpers ────────────────────────────────────────────────
+async function apiFetch(path, opts = {}) {
+  const res = await fetch(API_BASE + path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+function showToast(msg, err = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = err ? '#c03030' : 'var(--green-light)';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function loader(id, show) {
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle('show', show);
+}
+
+// ─── API health / status indicator ─────────────────────────
+async function checkAPIStatus() {
+  const pill = document.getElementById('apiStatus');
+  try {
+    await apiFetch('/health');
+    pill.className = 'api-status online';
+    pill.innerHTML = '<span class="api-dot"></span> API Online';
+  } catch {
+    pill.className = 'api-status offline';
+    pill.innerHTML = '<span class="api-dot"></span> API Offline';
+  }
+}
+
+// ─── Navigation ─────────────────────────────────────────────
+function navigate(page, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  if (el) el.classList.add('active');
+  document.getElementById('page-title').textContent = el ? el.textContent.trim() : page;
+
+  if (page === 'dashboard') loadDashboard();
+  if (page === 'records')   loadRecords();
+  if (page === 'analytics') loadAnalytics();
+  if (page === 'alerts')    loadAlerts();
+  if (page === 'settings')  loadSettings();
+}
+
+// ════════════════════════════════════════════════════════════
+//  DASHBOARD
+// ════════════════════════════════════════════════════════════
+async function loadDashboard() {
+  try {
+    const { data } = await apiFetch('/dashboard');
+
+    // Stat cards
+    document.getElementById('stat-cards').innerHTML = `
+      <div class="stat-card s1">
+        <div class="stat-icon">🗑️</div>
+        <div class="stat-val">${data.totalWaste.toLocaleString()}</div>
+        <div class="stat-label">Total Waste (kg) recorded</div>
+        <div class="stat-change down">▲ live from backend</div>
+      </div>
+      <div class="stat-card s2">
+        <div class="stat-icon">♻️</div>
+        <div class="stat-val">${data.recycleRate}%</div>
+        <div class="stat-label">Recycling Rate</div>
+        <div class="stat-change up">▲ calculated live</div>
+      </div>
+      <div class="stat-card s3">
+        <div class="stat-icon">🚨</div>
+        <div class="stat-val">${data.criticalCount}</div>
+        <div class="stat-label">Critical Entries</div>
+        <div class="stat-change ${data.criticalCount > 0 ? 'down' : 'up'}">${data.criticalCount > 0 ? '⚠ needs attention' : '✓ all clear'}</div>
+      </div>
+      <div class="stat-card s4">
+        <div class="stat-icon">🏢</div>
+        <div class="stat-val">${data.activeDepts}</div>
+        <div class="stat-label">Departments Active</div>
+        <div class="stat-change up">real-time count</div>
+      </div>`;
+
+    // Weekly bar chart
+    renderWeeklyChart('barChart', data.weekly);
+
+    // Category donut (simple legend + bars)
+    renderCategoryDonut('donutWrap', data.byCategory);
+
+    // Recent 5 records
+    const { data: records } = await apiFetch('/records');
+    renderRecentTable(records.slice(0, 5));
+  } catch (e) {
+    showToast('⚠ Could not load dashboard: ' + e.message, true);
+  }
+}
+
+function renderWeeklyChart(elId, weekly) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const entries = Object.entries(weekly);
+  const max = Math.max(...entries.map(([,v]) => v), 1);
+  const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  el.innerHTML = entries.map(([date, val]) => {
+    const d = new Date(date + 'T12:00:00');
+    return `<div class="bar-group">
+      <div class="bar" style="height:${(val/max*100)||4}%;background:linear-gradient(to top,var(--green),var(--green-light))"></div>
+      <div class="bar-label">${days[d.getDay()]}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderCategoryDonut(elId, byCategory) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const colors = { Organic:'#22a86a', Recyclable:'#4090d0', 'E-Waste':'#9060d0', Hazardous:'#e05050', General:'#f0c040' };
+  const total = byCategory.reduce((s,c) => s + c.qty, 0) || 1;
+  el.innerHTML = byCategory.map(c => `
+    <div class="progress-item">
+      <div class="progress-header">
+        <span style="display:flex;align-items:center;gap:7px">
+          <span style="width:9px;height:9px;border-radius:2px;background:${colors[c.cat]||'#888'};display:inline-block"></span>
+          ${c.cat}
+        </span>
+        <span style="color:var(--muted)">${c.qty} kg</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:${Math.round(c.qty/total*100)}%;background:${colors[c.cat]||'#888'}"></div>
+      </div>
+    </div>`).join('');
+}
+
+function renderRecentTable(records) {
+  const b = document.getElementById('recent-body');
+  if (!records.length) { b.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px">No records found</td></tr>'; return; }
+  b.innerHTML = records.map(r => {
+    const cls = r.status === 'done' ? 's-done' : r.status === 'high' ? 's-high' : 's-pend';
+    const lbl = r.status === 'done' ? 'Completed' : r.status === 'high' ? 'Critical' : 'Pending';
+    return `<tr>
+      <td style="color:var(--muted);font-size:.8rem">${r.id}</td>
+      <td>${r.date}</td><td>${r.dept}</td><td>${r.cat}</td>
+      <td><strong>${r.qty} kg</strong></td><td>${r.disposal}</td>
+      <td><span class="status-pill ${cls}">${lbl}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════════════════════
+//  RECORDS
+// ════════════════════════════════════════════════════════════
+let activeFilters = {};
+
+async function loadRecords() {
+  loader('records-loader', true);
+  try {
+    const params = new URLSearchParams(activeFilters).toString();
+    const { data, count } = await apiFetch('/records' + (params ? '?' + params : ''));
+    renderRecordsTable(data);
+    document.getElementById('records-count').textContent = `Showing ${count} record${count !== 1 ? 's' : ''}`;
+  } catch (e) {
+    showToast('⚠ Failed to load records: ' + e.message, true);
+  } finally {
+    loader('records-loader', false);
+  }
+}
+
+function renderRecordsTable(data) {
+  const b = document.getElementById('records-body');
+  if (!data.length) { b.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px">No records found</td></tr>'; return; }
+  b.innerHTML = data.map(r => {
+    const cls = r.status === 'done' ? 's-done' : r.status === 'high' ? 's-high' : 's-pend';
+    const lbl = r.status === 'done' ? 'Completed' : r.status === 'high' ? 'Critical' : 'Pending';
+    return `<tr>
+      <td style="color:var(--muted);font-size:.8rem">${r.id}</td>
+      <td>${r.date}</td><td>${r.dept}</td><td>${r.cat}</td>
+      <td><strong>${r.qty} kg</strong></td><td>${r.disposal}</td>
+      <td><span class="status-pill ${cls}">${lbl}</span></td>
+      <td style="display:flex;gap:6px">
+        <button class="btn btn-outline" style="padding:4px 10px;font-size:.75rem" onclick="viewRecord('${r.id}')">View</button>
+        <button class="btn btn-danger"  style="padding:4px 10px;font-size:.75rem" onclick="deleteRecord('${r.id}')">Del</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function filterTable(val) {
+  activeFilters = val ? { ...activeFilters, search: val } : (() => { const f = {...activeFilters}; delete f.search; return f; })();
+  loadRecords();
+}
+function filterByDept(dept) {
+  activeFilters = dept ? { ...activeFilters, dept } : (() => { const f = {...activeFilters}; delete f.dept; return f; })();
+  loadRecords();
+}
+function filterByStatus(status) {
+  activeFilters = status ? { ...activeFilters, status } : (() => { const f = {...activeFilters}; delete f.status; return f; })();
+  loadRecords();
+}
+
+async function viewRecord(id) {
+  try {
+    const { data: r } = await apiFetch('/records/' + id);
+    document.getElementById('modal-content').innerHTML = `
+      <div class="form-grid">
+        <div class="form-group"><label>Entry ID</label><input readonly value="${r.id}"></div>
+        <div class="form-group"><label>Date</label><input readonly value="${r.date}"></div>
+        <div class="form-group"><label>Employee</label><input readonly value="${r.employeeName || '—'}"></div>
+        <div class="form-group"><label>Dept</label><input readonly value="${r.dept}"></div>
+        <div class="form-group"><label>Category</label><input readonly value="${r.cat}"></div>
+        <div class="form-group"><label>Quantity</label><input readonly value="${r.qty} kg"></div>
+        <div class="form-group"><label>Disposal</label><input readonly value="${r.disposal}"></div>
+        <div class="form-group"><label>Status</label><input readonly value="${r.status}"></div>
+        ${r.notes ? `<div class="form-group full"><label>Notes</label><textarea readonly rows="2">${r.notes}</textarea></div>` : ''}
+      </div>`;
+    document.getElementById('modal-actions').innerHTML = `
+      <button class="btn btn-outline" onclick="markDone('${r.id}')">✅ Mark Completed</button>
+      <button class="btn btn-danger"  onclick="deleteRecord('${r.id}');closeModal()">🗑 Delete</button>`;
+    document.getElementById('modal').classList.add('open');
+  } catch (e) { showToast('⚠ ' + e.message, true); }
+}
+
+async function markDone(id) {
+  try {
+    await apiFetch('/records/' + id, { method:'PUT', body: JSON.stringify({ status:'done' }) });
+    showToast('✅ Record marked as completed');
+    closeModal();
+    loadRecords();
+  } catch (e) { showToast('⚠ ' + e.message, true); }
+}
+
+async function deleteRecord(id) {
+  if (!confirm(`Delete record ${id}? This cannot be undone.`)) return;
+  try {
+    await apiFetch('/records/' + id, { method: 'DELETE' });
+    showToast(`🗑 Record ${id} deleted`);
+    loadRecords();
+    loadDashboard();
+  } catch (e) { showToast('⚠ ' + e.message, true); }
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+// ════════════════════════════════════════════════════════════
+//  LOG WASTE FORM — POST to backend
+// ════════════════════════════════════════════════════════════
+let todayLogs = [];
+
+async function submitLog() {
+  const name     = document.getElementById('emp-name').value.trim();
+  const empId    = document.getElementById('emp-id').value.trim();
+  const dept     = document.getElementById('dept').value;
+  const cat      = document.getElementById('category').value;
+  const qty      = document.getElementById('qty').value;
+  const disposal = document.getElementById('disposal').value;
+  const date     = document.getElementById('wdate').value;
+  const priority = document.getElementById('priority').value;
+  const notes    = document.getElementById('notes').value;
+
+  if (!name || !dept || !cat || !qty) {
+    showToast('⚠️ Please fill all required fields!', true);
+    return;
+  }
+
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true;
+  btn.textContent = 'Submitting...';
+  loader('form-loader', true);
+
+  try {
+    const { data } = await apiFetch('/records', {
+      method: 'POST',
+      body: JSON.stringify({ employeeName:name, employeeId:empId, dept, cat, qty, disposal, date, priority, notes })
+    });
+    todayLogs.unshift(data);
+    renderTodayLogs();
+    resetForm();
+    showToast(`✅ Entry ${data.id} saved to backend!`);
+    loadDashboard(); // refresh dashboard stats
+  } catch (e) {
+    showToast('⚠ Submit failed: ' + e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✅ Submit Entry';
+    loader('form-loader', false);
+  }
+}
+
+function resetForm() {
+  ['emp-name','emp-id','qty','notes'].forEach(id => document.getElementById(id).value = '');
+  ['dept','category','priority'].forEach(id => document.getElementById(id).selectedIndex = 0);
+  document.getElementById('disposal').selectedIndex = 0;
+  document.getElementById('wdate').value = new Date().toISOString().split('T')[0];
+}
+
+function renderTodayLogs() {
+  const c = document.getElementById('today-logs');
+  if (!todayLogs.length) { c.innerHTML = '<div style="color:var(--muted);font-size:.85rem;text-align:center;padding:20px">No entries yet today</div>'; return; }
+  c.innerHTML = todayLogs.map(l => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:.83rem">
+      <span>${l.cat} — ${l.dept}</span>
+      <strong style="color:var(--green-light)">${l.qty} kg</strong>
+    </div>`).join('');
+}
+
+// ════════════════════════════════════════════════════════════
+//  ANALYTICS
+// ════════════════════════════════════════════════════════════
+async function loadAnalytics() {
+  try {
+    const { data } = await apiFetch('/dashboard');
+    // Department bars
+    const db = document.getElementById('dept-bars');
+    if (db && data.byDept.length) {
+      const max = data.byDept[0].qty;
+      db.innerHTML = data.byDept.map(({dept,qty}) => `
+        <div class="progress-item">
+          <div class="progress-header"><span>${dept}</span><span style="color:var(--muted)">${qty} kg</span></div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${qty/max*100}%;background:var(--green-light)"></div></div>
+        </div>`).join('');
+    }
+    // Category bars
+    const cb = document.getElementById('cat-bars');
+    if (cb && data.byCategory.length) {
+      const max = Math.max(...data.byCategory.map(c=>c.qty));
+      const cols = { Organic:'#22a86a', Recyclable:'#4090d0', 'E-Waste':'#9060d0', Hazardous:'#e05050', General:'#f0c040' };
+      cb.innerHTML = data.byCategory.map(({cat,qty}) => `
+        <div class="progress-item">
+          <div class="progress-header"><span>${cat}</span><span style="color:var(--muted)">${qty} kg</span></div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${qty/max*100}%;background:${cols[cat]||'#888'}"></div></div>
+        </div>`).join('');
+    }
+    // Weekly chart
+    renderWeeklyChart('analyticsBarChart', data.weekly);
+  } catch (e) {
+    showToast('⚠ Analytics error: ' + e.message, true);
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+//  ALERTS
+// ════════════════════════════════════════════════════════════
+async function loadAlerts() {
+  try {
+    const { data } = await apiFetch('/alerts');
+    const c = document.getElementById('alerts-container');
+    if (!data.length) { c.innerHTML = '<div class="alert alert-green">✅ No active alerts — everything looks good!</div>'; return; }
+    c.innerHTML = data.map(a => `
+      <div class="alert alert-${a.level}">
+        <div>
+          <strong>${a.title}</strong><br>
+          <span style="font-size:.82rem;opacity:.9">${a.message}</span>
+        </div>
+      </div>`).join('');
+  } catch (e) {
+    showToast('⚠ Could not load alerts', true);
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+//  SETTINGS
+// ════════════════════════════════════════════════════════════
+async function loadSettings() {
+  loader('settings-loader', true);
+  try {
+    const { data } = await apiFetch('/settings');
+    document.getElementById('s-orgname').value   = data.orgName;
+    document.getElementById('s-employees').value = data.employees;
+    document.getElementById('s-target').value    = data.monthlyTarget;
+    // select matching industry
+    const sel = document.getElementById('s-industry');
+    [...sel.options].forEach(o => { if (o.value === data.industry) o.selected = true; });
+  } catch (e) {
+    showToast('⚠ Could not load settings', true);
+  } finally {
+    loader('settings-loader', false);
+  }
+}
+
+async function saveSettings() {
+  try {
+    await apiFetch('/settings', {
+      method: 'PUT',
+      body: JSON.stringify({
+        orgName:       document.getElementById('s-orgname').value,
+        industry:      document.getElementById('s-industry').value,
+        employees:     document.getElementById('s-employees').value,
+        monthlyTarget: document.getElementById('s-target').value
+      })
+    });
+    showToast('✅ Settings saved to backend!');
+  } catch (e) {
+    showToast('⚠ Save failed: ' + e.message, true);
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  // Set today's date
+  document.getElementById('wdate').value = new Date().toISOString().split('T')[0];
+  // Badge
+  document.getElementById('monthBadge').textContent =
+    new Date().toLocaleString('en-IN', { month:'long', year:'numeric' });
+  // Check API + load dashboard
+  checkAPIStatus();
+  loadDashboard();
+  // Poll API status every 15 seconds
+  setInterval(checkAPIStatus, 15000);
+});
+
+// Close modal on outside click
+document.getElementById('modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+</script>
+</body>
+</html>
